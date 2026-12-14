@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>くるまタイマー</title>
+<meta name="claude:search" content="子ども向けのカウントダウンタイマー。分数を設定してスタートすると、車が道を走ってゴールの旗に近づき、残り時間が車の位置と道の色で目に見えてわかる。ゴールすると音で知らせる。長押しで解除する操作ロック付きのビジュアルタイマー。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#dff2ff,#0c1830);--ink:light-dark(#16233a,#eef3ff);--panel:light-dark(#ffffff,#16244a);--soft:light-dark(#eef6fd,#22325c);
+--sky1:light-dark(#5bbcf5,#0a1636);--sky2:light-dark(#c8ecff,#263f78);--sun:light-dark(#ffc83d,#f4f0c8);--cloud:light-dark(#ffffff,#3b5288);
+--far:light-dark(#9ad48f,#2b5a44);--near:light-dark(#66bb5e,#204a35);--grass:light-dark(#4fa84a,#1a3d2b);--tree:light-dark(#2f8a3e,#16402a);
+--road:light-dark(#575c66,#383c47);--line:light-dark(#ffffff,#c9ccd6);--car:#e8392f;--carD:#b8241c;--acc:#e8392f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px max(16px,4vw) 4px}
+h1{font-size:clamp(24px,5vw,34px);line-height:1.05;margin:0;font-weight:800}
+#left{font-size:clamp(18px,4vw,24px);font-weight:800;font-variant-numeric:tabular-nums;opacity:.85}
+#scene{display:block;width:100%;height:auto;max-height:58vh}
+main{flex:1;display:flex;flex-direction:column;justify-content:flex-start}
+.panel{background:var(--panel);border-radius:28px 28px 0 0;padding:20px max(16px,4vw) calc(20px + env(safe-area-inset-bottom,0px));flex:1;display:grid;gap:16px;align-content:start;max-width:720px;width:100%;margin:0 auto}
+.set{display:flex;align-items:center;justify-content:center;gap:16px}
+.mins{font-size:clamp(44px,12vw,64px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-align:center;min-width:3.2ch}
+.mins small{font-size:.4em;margin-left:4px}
+button{font:inherit;font-weight:800;color:inherit;border:0;border-radius:999px;min-height:48px;min-width:48px;cursor:pointer;background:var(--soft);touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+button:disabled{opacity:.35;cursor:default}
+.round{width:60px;height:60px;font-size:30px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chips button{padding:0 16px;font-size:17px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.big{padding:0 32px;min-height:60px;font-size:22px;background:var(--acc);color:#fff;flex:1;max-width:340px}
+.sub{padding:0 20px;font-size:17px}
+#unlock{position:relative;overflow:hidden;padding:0 28px;min-height:60px;font-size:18px}
+#unlock i{position:absolute;inset:0;background:var(--acc);opacity:.3;transform-origin:left;transform:scaleX(0)}
+#unlock.hold i{transform:scaleX(1);transition:transform 1.5s linear}
+.note{text-align:center;font-size:14px;opacity:.7;margin:0}
+[hidden]{display:none!important}
+.wheel{transform-box:fill-box;transform-origin:center}
+#done{font-size:30px;font-weight:800;fill:var(--ink)}
+@media(prefers-reduced-motion:reduce){#unlock.hold i{transition:none}}
+</style>
+</head>
+<body>
+<header><h1>くるまタイマー</h1><div id="left">5:00</div></header>
+<main>
+<svg id="scene" viewBox="0 0 400 300" role="img" aria-label="車がくねくね道を走ってゴールに向かう">
+ <defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>
+  <pattern id="chk" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#fff"/><rect width="4" height="4" fill="#16233a"/><rect x="4" y="4" width="4" height="4" fill="#16233a"/></pattern>
+ </defs>
+ <rect width="400" height="300" fill="url(#sky)"/>
+ <circle cx="48" cy="28" r="16" style="fill:var(--sun)"/>
+ <g style="fill:var(--cloud)" opacity=".9">
+  <g><ellipse cx="160" cy="26" rx="22" ry="9"/><ellipse cx="174" cy="19" rx="13" ry="10"/><ellipse cx="149" cy="21" rx="10" ry="7"/></g>
+  <g><ellipse cx="280" cy="34" rx="18" ry="7"/><ellipse cx="290" cy="28" rx="11" ry="8"/></g>
+ </g>
+ <path d="M0 62Q80 30 170 52T340 42T400 48V300H0Z" style="fill:var(--far)"/>
+ <path d="M0 80Q120 58 220 76T400 70V300H0Z" style="fill:var(--near)"/>
+ <path d="M0 150Q200 130 400 160V300H0Z" style="fill:var(--grass)" opacity=".55"/>
+ <g id="trees"></g>
+ <path d="M30 262C160 280 360 270 350 210C340 160 70 190 60 140C50 95 250 70 360 70" fill="none" style="stroke:var(--line)" stroke-width="40" stroke-linecap="round" opacity=".5"/>
+ <path id="road" d="M30 262C160 280 360 270 350 210C340 160 70 190 60 140C50 95 250 70 360 70" fill="none" style="stroke:var(--road)" stroke-width="34" stroke-linecap="round"/>
+ <path d="M30 262C160 280 360 270 350 210C340 160 70 190 60 140C50 95 250 70 360 70" fill="none" style="stroke:var(--line)" stroke-width="2.5" stroke-dasharray="10 9" opacity=".6"/>
+ <path id="rem" d="M30 262C160 280 360 270 350 210C340 160 70 190 60 140C50 95 250 70 360 70" fill="none" stroke="#3ccf6e" stroke-width="7" stroke-linecap="round"/>
+ <rect x="28" y="245" width="6" height="34" fill="#fff" opacity=".85" transform="rotate(8 31 262)"/>
+ <rect x="352" y="53" width="10" height="34" fill="url(#chk)"/>
+ <rect x="368" y="16" width="4" height="40" fill="#8a8f99"/>
+ <g id="flag"><rect x="372" y="17" width="24" height="16" fill="url(#chk)" stroke="#16233a" stroke-width="1"/></g>
+ <g id="car">
+  <g id="bob">
+   <ellipse cx="0" cy="23" rx="30" ry="4" fill="#000" opacity=".2"/>
+   <g transform="scale(-1 1)">
+   <path d="M-30 14V4Q-30 -2 -24 -3L-16 -4L-8 -18Q-5 -22 0 -22H14Q19 -22 22 -17L28 -5Q32 -4 32 2V14Q32 17 29 17H-27Q-30 17 -30 14Z" fill="var(--car)"/>
+   <path d="M-30 9H32V14Q32 17 29 17H-27Q-30 17 -30 14Z" fill="var(--carD)"/>
+   <path d="M-5 -6L1 -18H12Q15 -18 17 -15L22 -6Z" fill="#cdefff"/>
+   <path d="M-13 -6L-7 -18H-2L-8 -6Z" fill="#cdefff" opacity=".9"/>
+   <rect x="27" y="1" width="5" height="4" rx="1" fill="#ffb3a8"/>
+   <rect x="-30" y="0" width="5" height="4" rx="1.5" fill="#ffe27a"/>
+   <rect x="-26" y="-1" width="46" height="2" rx="1" fill="#fff" opacity=".35"/>
+   </g>
+  </g>
+  <g class="wheel" id="w1" transform="translate(-16 17)"><circle r="8" fill="#22252b"/><circle r="3.5" fill="#c9ccd6"/><rect x="-1" y="-7" width="2" height="4" fill="#c9ccd6"/></g>
+  <g class="wheel" id="w2" transform="translate(18 17)"><circle r="8" fill="#22252b"/><circle r="3.5" fill="#c9ccd6"/><rect x="-1" y="-7" width="2" height="4" fill="#c9ccd6"/></g>
+ </g>
+ <text id="done" x="200" y="128" text-anchor="middle" stroke="#fff" stroke-width="6" paint-order="stroke" stroke-linejoin="round" hidden>ゴール！</text>
+</svg>
+
+<section class="panel">
+ <div id="setup">
+  <div class="set">
+   <button class="round" id="minus" aria-label="1分へらす">−</button>
+   <div class="mins"><span id="mval">5</span><small>分</small></div>
+   <button class="round" id="plus" aria-label="1分ふやす">＋</button>
+  </div>
+ </div>
+ <div class="chips" id="chips"></div>
+ <div class="row" id="ctrl">
+  <button class="big" id="go">スタート</button>
+ </div>
+ <div class="row" id="run" hidden>
+  <button class="sub" id="pause">一時停止</button>
+  <button class="sub" id="reset">やりなおす</button>
+  <button class="sub" id="lock">ロック</button>
+ </div>
+ <div class="row" id="locked" hidden>
+  <button id="unlock"><i></i><span>長押しでロック解除</span></button>
+ </div>
+ <p class="note" id="note">分数を選んでスタート。車がゴールに着いたらおしまい。</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const road=$('road'),L=road.getTotalLength(),PRE=[1,3,5,10,15,20,30];
+let S={total:5,endAt:0,remain:300000,running:false,locked:false,finished:false};
+let actx=null,raf=0,wl=null,spin=0,last=0;
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+
+// 木を並べる
+$('trees').innerHTML=[[150,228,1],[55,225,.9],[250,132,1],[330,140,.85],[205,232,.75]].map(([x,y,s])=>{return `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2" y="-6" width="4" height="10" fill="#7a5230"/><circle cy="-14" r="11" style="fill:var(--tree)"/><circle cx="-4" cy="-17" r="4" fill="#fff" opacity=".15"/></g>`}).join('');
+$('chips').innerHTML=PRE.map(m=>`<button data-m="${m}" aria-pressed="false">${m}分</button>`).join('');
+
+function fmt(ms){const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function color(f){return f>.5?'#3ccf6e':f>.2?'#ffc533':'#ff5a4a'}
+
+function draw(t){
+ const tot=S.total*60000,f=Math.max(0,Math.min(1,S.remain/tot)),d=L*(1-f);
+ const dt=last?t-last:0;last=t;
+ if(S.running&&!still.matches)spin=(spin+dt*.6)%360;
+ const bob=S.running&&!still.matches?Math.sin(t/90)*.8:0;
+ const p=road.getPointAtLength(d),q=road.getPointAtLength(Math.min(L,d+2)),o=d>=L-2?road.getPointAtLength(L-2):p,q2=d>=L-2?road.getPointAtLength(L):q;
+ const ang=Math.atan2(q2.y-o.y,q2.x-o.x)*180/Math.PI,back=Math.abs(ang)>90;
+ $('car').setAttribute('transform',`translate(${p.x} ${p.y}) rotate(${back?ang-180:ang}) scale(${back?-.6:.6} .6) translate(0 -2)`);
+ $('bob').setAttribute('transform',`translate(0 ${bob})`);
+ $('w1').setAttribute('transform',`translate(-16 17) rotate(${spin})`);
+ $('w2').setAttribute('transform',`translate(18 17) rotate(${spin})`);
+ const r=$('rem');r.setAttribute('stroke-dasharray',`${Math.max(0,L-d)} ${L+10}`);r.setAttribute('stroke-dashoffset',-d);r.setAttribute('stroke',color(f));r.style.display=L-d<1?'none':'';
+ $('left').textContent=fmt(S.remain);
+ $('done').hidden=!S.finished;
+ $('flag').setAttribute('transform',S.finished&&!still.matches?`skewY(${Math.sin(t/150)*6})`:'');
+}
+function loop(t){
+ if(S.running){S.remain=Math.max(0,S.endAt-Date.now());if(S.remain<=0)finish()}
+ draw(t);raf=requestAnimationFrame(loop);
+}
+function ui(){
+ const idle=!S.running&&S.remain===S.total*60000&&!S.finished;
+ $('mval').textContent=S.total;
+ for(const b of $('chips').children)b.setAttribute('aria-pressed',+b.dataset.m===S.total);
+ $('setup').hidden=$('chips').hidden=!idle||S.locked;
+ $('ctrl').hidden=S.locked||!(idle||S.finished);
+ $('go').textContent=S.finished?'もういちど':'スタート';
+ $('run').hidden=S.locked||idle||S.finished;
+ $('locked').hidden=!S.locked;
+ $('pause').textContent=S.running?'一時停止':'つづける';
+ $('minus').disabled=S.total<=1;$('plus').disabled=S.total>=120;
+ $('note').textContent=S.locked?'子どもが触っても止まりません。':S.finished?'ゴール！おつかれさま。':S.running?'車がゴールに着いたらおしまい。':idle?'分数を選んでスタート。車がゴールに着いたらおしまい。':'一時停止中';
+}
+function setMin(m){S.total=Math.max(1,Math.min(120,m));S.remain=S.total*60000;S.finished=false;ui()}
+function audio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
+function chime(){
+ if(!actx)return;
+ try{[659,784,1047,784,1047].forEach((hz,i)=>{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*.22;o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.55)})}catch(e){}
+ try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
+}
+async function wake(on){try{if(on&&!wl&&navigator.wakeLock)wl=await navigator.wakeLock.request('screen');if(!on&&wl){await wl.release();wl=null}}catch(e){}}
+function start(){audio();if(S.finished)setMin(S.total);S.endAt=Date.now()+S.remain;S.running=true;wake(true);ui()}
+function pause(){if(S.running){S.remain=Math.max(0,S.endAt-Date.now());S.running=false;wake(false)}else start();ui()}
+function finish(){S.running=false;S.remain=0;S.finished=true;S.locked=false;wake(false);chime();ui()}
+function reset(){S.running=false;S.finished=false;S.remain=S.total*60000;wake(false);ui()}
+
+$('minus').onclick=()=>setMin(S.total-1);
+$('plus').onclick=()=>setMin(S.total+1);
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b)setMin(+b.dataset.m)};
+$('go').onclick=start;$('pause').onclick=pause;$('reset').onclick=reset;
+$('lock').onclick=()=>{S.locked=true;ui()};
+let ht=0;const u=$('unlock');
+const hold=e=>{e.preventDefault();u.classList.add('hold');ht=setTimeout(()=>{u.classList.remove('hold');S.locked=false;ui()},still.matches?600:1500)};
+const drop=()=>{clearTimeout(ht);u.classList.remove('hold')};
+u.addEventListener('pointerdown',hold);['pointerup','pointerleave','pointercancel'].forEach(ev=>u.addEventListener(ev,drop));
+u.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.running){wl=null;wake(true)}});
+
+function boot(d){
+ if(d&&typeof d.total==='number')S=Object.assign(S,d);
+ else{try{const m=+localStorage.getItem('kt-min');if(m>=1&&m<=120)setMin(m)}catch(e){}}
+ ui();raf=requestAnimationFrame(loop);
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.ktLocked=()=>S.locked;
+new MutationObserver(()=>{try{localStorage.setItem('kt-min',S.total)}catch(e){}}).observe($('mval'),{childList:true});
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

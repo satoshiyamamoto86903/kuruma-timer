@@ -1,0 +1,9 @@
+# 署名鍵とパスワード（絶対に公開しない）
+*.keystore
+*.jks
+keystore.pass
+# ビルドで生成されるもの
+android/out/
+android/assets/
+*.apk
+*.idsig
